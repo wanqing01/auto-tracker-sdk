@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>埋点SDK示例</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        
+        .button {
+            background: #007cba;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        .button:hover {
+            background: #005a87;
+        }
+        
+        .status {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        
+        .error-demo {
+            background: #ffebee;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>无痕埋点SDK演示</h1>
+    
+    <div class="status">
+        <h3>SDK状态</h3>
+        <div id="status">初始化中...</div>
+    </div>
+    
+    <h2>数据监控演示</h2>
+    <p>以下操作会自动被追踪：</p>
+    <button class="button" onclick="handleClick('按钮1')">点击按钮1</button>
+    <button class="button" onclick="handleClick('按钮2')">点击按钮2</button>
+    <button class="button" onclick="navigateToPage()">跳转页面</button>
+    
+    <h2>性能监控演示</h2>
+    <button class="button" onclick="loadLargeImage()">加载大图片</button>
+    <button class="button" onclick="simulateSlowScript()">模拟慢脚本</button>
+    <button class="button" onclick="collectPerformance()">手动收集性能数据</button>
+    
+    <h2>异常监控演示</h2>
+    <div class="error-demo">
+        <button class="button" onclick="triggerJSError()">触发JS错误</button>
+        <button class="button" onclick="triggerResourceError()">触发资源加载错误</button>
+        <button class="button" onclick="triggerPromiseError()">触发Promise错误</button>
+    </div>
+    
+    <h2>自定义事件</h2>
+    <button class="button" onclick="trackCustomEvent()">发送自定义事件</button>
+    <button class="button" onclick="setUserId()">设置用户ID</button>
+    
+    <h2>控制操作</h2>
+    <button class="button" onclick="flushEvents()">立即发送事件</button>
+    <button class="button" onclick="showStatus()">显示状态</button>
+    
+    <div id="demo-content"></div>
+
+    <script src="../dist/index.js"></script>
+    <script>
+        // 初始化SDK
+        const tracker = AutoTracker.install({
+            appId: 'demo-app',
+            endpoint: '/api/track', // 实际使用时替换为真实的接口地址
+            userId: 'demo-user-' + Math.random().toString(36).substr(2, 9),
+            enableDataTracking: true,
+            enablePerformanceTracking: true,
+            enableErrorTracking: true,
+            sampleRate: 1.0,
+            maxEvents: 50,
+            // flushInterval: 3000
+        });
+
+        // 更新状态显示
+        function updateStatus() {
+            const status = tracker.getStatus();
+            document.getElementById('status').innerHTML = `
+                <strong>初始化状态:</strong> ${status.isInitialized ? '已初始化' : '未初始化'}<br>
+                <strong>队列大小:</strong> ${status.queueStatus.queueSize}<br>
+                <strong>网络状态:</strong> ${status.queueStatus.isOnline ? '在线' : '离线'}<br>
+                <strong>应用ID:</strong> ${status.config.appId}<br>
+                <strong>用户ID:</strong> ${status.config.userId || '未设置'}
+            `;
+        }
+
+        // 定期更新状态
+        setInterval(updateStatus, 1000);
+        updateStatus();
+
+        // 演示函数
+        function handleClick(buttonName) {
+            console.log(`点击了${buttonName}`);
+            // 点击事件会被自动追踪
+        }
+
+        function navigateToPage() {
+            // 模拟页面跳转（实际项目中会触发新的PV）
+            window.location.hash = '#page-' + Date.now();
+        }
+
+        function loadLargeImage() {
+            const img = new Image();
+            img.src = 'https://picsum.photos/1920/1080?random=' + Date.now();
+            img.onload = () => {
+                document.getElementById('demo-content').appendChild(img);
+                img.style.maxWidth = '100%';
+            };
+        }
+
+        function simulateSlowScript() {
+            // 模拟耗时操作
+            const start = Date.now();
+            while (Date.now() - start < 100) {
+                // 空循环
+            }
+            console.log('慢脚本执行完成');
+        }
+
+        function collectPerformance() {
+            tracker.collectPerformance();
+            console.log('手动收集性能数据');
+        }
+
+        function triggerJSError() {
+            // 故意触发JavaScript错误
+            throw new Error('这是一个演示用的JavaScript错误');
+        }
+
+        function triggerResourceError() {
+            // 尝试加载不存在的资源
+            const script = document.createElement('script');
+            script.src = 'https://example.com/nonexistent-script.js';
+            document.head.appendChild(script);
+        }
+
+        function triggerPromiseError() {
+            // 触发未捕获的Promise错误
+            Promise.reject(new Error('这是一个演示用的Promise错误'));
+        }
+
+        function trackCustomEvent() {
+            tracker.track('custom_button_click', {
+                buttonName: '自定义事件按钮',
+                timestamp: Date.now(),
+                userAction: 'demo'
+            });
+            console.log('发送了自定义事件');
+        }
+
+        function setUserId() {
+            const newUserId = 'user-' + Math.random().toString(36).substr(2, 9);
+            tracker.setUserId(newUserId);
+            console.log('设置用户ID:', newUserId);
+            updateStatus();
+        }
+
+        function flushEvents() {
+            tracker.flush().then(() => {
+                console.log('事件发送完成');
+            }).catch(err => {
+                console.error('事件发送失败:', err);
+            });
+        }
+
+        function showStatus() {
+            const status = tracker.getStatus();
+            console.log('SDK状态:', status);
+            alert(JSON.stringify(status, null, 2));
+        }
+
+        // 模拟服务器端点（实际使用时应该是真实的服务器）
+        if (typeof fetch !== 'undefined') {
+            const originalFetch = fetch;
+            window.fetch = function(url, options) {
+                if (url === '/api/track') {
+                    console.log('模拟发送埋点数据:', JSON.parse(options.body));
+                    return Promise.resolve(new Response('OK', { status: 200 }));
+                }
+                return originalFetch.apply(this, arguments);
+            };
+        }
+    </script>
+</body>
+</html>
